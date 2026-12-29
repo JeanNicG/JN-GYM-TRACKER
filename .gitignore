@@ -1,0 +1,57 @@
+# Dependencies
+node_modules/
+
+# Expo and Metro
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+
+# Generated native folders
+/ios
+/android
+.kotlin/
+
+# App builds
+*.apk
+*.aab
+*.ipa
+
+# Signing keys and credentials
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+credentials.json
+google-services.json
+GoogleService-Info.plist
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# TypeScript and tests
+*.tsbuildinfo
+coverage/
+
+# Logs
+*.log
+
+# Editors, tools and systems
+.idea/
+.vscode/
+.claude/settings.local.json
+*.orig
+*.swp
+.DS_Store
+Thumbs.db
+
+# AI design notes
+.impeccable/
+/DESIGN.md
+/PRODUCT.md
