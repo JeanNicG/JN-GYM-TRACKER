@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, test } from 'node:test';
 
 import {
@@ -33,28 +32,7 @@ import {
   getWorkoutSets,
   updateWorkoutSet,
 } from '../src/database/workoutSetRepository.ts';
-
-/** Exposes the few expo-sqlite methods the repositories use, on top of Node's SQLite. */
-const openTestDatabase = (): any => {
-  const database = new DatabaseSync(':memory:');
-  return {
-    execAsync: async (sql: string) => database.exec(sql),
-    runAsync: async (sql: string, parameters: any[]) => database.prepare(sql).run(...parameters),
-    getAllAsync: async (sql: string, parameters: any[] = []) =>
-      database.prepare(sql).all(...parameters).map((row) => ({ ...row })),
-    getFirstAsync: async (sql: string) => database.prepare(sql).get() ?? null,
-    withTransactionAsync: async (task: () => Promise<void>) => {
-      database.exec('BEGIN');
-      try {
-        await task();
-        database.exec('COMMIT');
-      } catch (error) {
-        database.exec('ROLLBACK');
-        throw error;
-      }
-    },
-  };
-};
+import { openTestDatabase } from './openTestDatabase.ts';
 
 const squat = { exerciseName: 'Squat', weightKg: 100, reps: 5, rir: 2 };
 let database: any;

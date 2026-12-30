@@ -27,7 +27,9 @@ const FONTS = {
   [FONT_FAMILY.bold]: FamiljenGroteskBold,
 };
 
-const SCREENS: Record<Tab, FC<{ isVisible: boolean }>> = {
+type TabScreenProps = { isVisible: boolean; onDataReplaced: () => void };
+
+const SCREENS: Record<Tab, FC<TabScreenProps>> = {
   workout: WorkoutScreen,
   programs: ProgramsScreen,
   calendar: CalendarScreen,
@@ -62,6 +64,7 @@ export const App: FC = () => {
 const TabbedScreens: FC = () => {
   const { theme } = useSettings();
   const [activeTab, setActiveTab] = useState<Tab>('workout');
+  const [dataRevision, setDataRevision] = useState(0);
 
   const changeTab = (tab: Tab) => {
     Keyboard.dismiss();
@@ -86,7 +89,12 @@ const TabbedScreens: FC = () => {
           const isVisible = tab === activeTab;
           return (
             <View key={tab} style={isVisible ? styles.app : styles.hidden}>
-              <TabScreen isVisible={isVisible} />
+              <TabScreen
+                // Synced data reuses row ids, so an open edit could otherwise change another row.
+                key={tab === 'settings' ? tab : dataRevision}
+                isVisible={isVisible}
+                onDataReplaced={() => setDataRevision((revision) => revision + 1)}
+              />
             </View>
           );
         })}

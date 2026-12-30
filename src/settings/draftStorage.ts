@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 
 import type { LocalDate } from '../domain/localDate';
-import { EMPTY_DRAFT, type SetDraft } from '../domain/setFormInput';
+import { EMPTY_DRAFT, forgetIds, type SetDraft } from '../domain/setFormInput';
 import type { WeightUnit } from '../domain/weightUnit';
 
 const DRAFT_KEY = 'workoutDraft';
@@ -22,4 +22,12 @@ export const loadDraft = (workoutDate: LocalDate, weightUnit: WeightUnit): SetDr
 
 export const saveDraft = (stored: StoredDraft): void => {
   Storage.setItemSync(DRAFT_KEY, JSON.stringify(stored));
+};
+
+export const forgetDraftIds = (): void => {
+  const storedText = Storage.getItemSync(DRAFT_KEY);
+  if (storedText !== null) {
+    const stored = JSON.parse(storedText) as StoredDraft;
+    saveDraft({ ...stored, draft: forgetIds(stored.draft) });
+  }
 };

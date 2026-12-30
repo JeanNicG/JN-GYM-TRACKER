@@ -9,6 +9,7 @@ import {
   convertWeightInput,
   EMPTY_DRAFT,
   findInvalidField,
+  forgetIds,
   hasUnsavedNumbers,
   parseSetForm,
   stepInput,
@@ -130,6 +131,13 @@ test('only typed numbers count as unsaved', () => {
   assert.equal(hasUnsavedNumbers(filled), false);
   assert.equal(hasUnsavedNumbers({ ...filled, reps: '6' }), true);
   assert.equal(hasUnsavedNumbers({ ...filled, rir: '0' }), true);
+});
+
+test('a draft keeps what was typed but no ids once the data was replaced', () => {
+  const typed = { ...EMPTY_DRAFT, exerciseName: 'Squat', weight: '100' };
+  const { exerciseId, programId, ...rest } = forgetIds({ ...typed, exerciseId: 1, programId: 2 });
+  assert.deepEqual([exerciseId, programId], [undefined, undefined]);
+  assert.deepEqual(rest, typed);
 });
 
 test('changing the exercise only drops typed numbers when another one is picked', () => {

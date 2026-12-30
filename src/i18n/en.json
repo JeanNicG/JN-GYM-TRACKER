@@ -65,5 +65,20 @@
   "since": "since",
   "repsAtBodyweight": "Reps at bodyweight",
   "loadFailed": "Your data could not be read.",
-  "retry": "Try again"
+  "retry": "Try again",
+  "sync": "Sync",
+  "serverAddress": "Server address",
+  "serverToken": "Token",
+  "syncNow": "Sync now",
+  "syncing": "Syncing…",
+  "syncUpToDate": "Already up to date.",
+  "syncSent": "This phone’s data was sent to the server.",
+  "syncReceived": "This phone now has the server’s data.",
+  "syncWrongToken": "The server refused the token.",
+  "syncAppOutdated": "The server has data from a newer version of the app. Update the app first.",
+  "syncFailed": "Sync failed. Check the address and your connection, then try again.",
+  "syncConflictTitle": "Which data do you want to keep?",
+  "syncConflictMessage": "The app cannot tell which copy is newer. The one you do not keep will be replaced.",
+  "keepPhone": "This phone",
+  "keepServer": "Server"
 }
