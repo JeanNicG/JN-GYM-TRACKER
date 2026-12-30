@@ -11,11 +11,6 @@ fail() {
 docker compose version >/dev/null 2>&1 || fail 'Install Docker first: https://docs.docker.com/engine/install/'
 docker info >/dev/null 2>&1 || fail 'Docker is not running, or you may not use it. Try: sudo ./setup.sh'
 
-printf 'Address you chose in Cloudflare (for example gym.example.com): '
-read -r answer
-host=$(printf '%s' "$answer" | sed -E 's#^ *https?://##; s#[/ ].*$##')
-printf '%s' "$host" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$' || fail 'This is not a valid address.'
-
 printf 'Tunnel token, or the whole install command from Cloudflare (Enter keeps the current one): '
 read -r answer
 tunnel_token=$(printf '%s' "$answer" | grep -Eo 'eyJ[A-Za-z0-9+/=_-]+' | head -n 1)
@@ -28,6 +23,13 @@ sync_token=$(sed -n 's/^SYNC_TOKEN=//p' .env 2>/dev/null || true)
 
 printf 'SYNC_TOKEN=%s\nTUNNEL_TOKEN=%s\n' "$sync_token" "$tunnel_token" >.env
 docker compose up -d --build
+
+# Cloudflare only lets you add the address once the tunnel is connected.
+echo 'The tunnel is starting. In Cloudflare, wait until it is connected, then add your address with the service http://sync:8080'
+printf 'Address you added in Cloudflare (for example gym.example.com): '
+read -r answer
+host=$(printf '%s' "$answer" | sed -E 's#^ *https?://##; s#[/ ].*$##')
+printf '%s' "$host" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$' || fail 'This is not a valid address.'
 
 echo "Checking https://$host (up to a minute)..."
 docker compose exec -T sync node -e '
