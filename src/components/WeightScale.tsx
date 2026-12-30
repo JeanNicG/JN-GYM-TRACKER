@@ -26,6 +26,48 @@ const LABEL_WIDTH = 48;
 const DASH_HEIGHT = 10;
 const DASH_GAP = 6;
 const MINOR_STEPS_PER_MAJOR = 10;
+const MAJOR_TICK_HEIGHT = 18;
+const MINOR_TICK_HEIGHT = 9;
+
+type ScaleMark = {
+  weight: number;
+  loggedReps: number[];
+  /** 0 while the reps are not typed yet: the mark is drawn, but adds nothing to the label. */
+  nextReps: number | undefined;
+  highestReps: number;
+  labelWidth: number;
+  center: number;
+};
+
+type MarkLayout = {
+  sets: ScaleSet[];
+  nextSet: ScaleSet | undefined;
+  plotWidth: number;
+  toPosition: (weight: number) => number;
+};
+
+const layOutMarks = ({ sets, nextSet, plotWidth, toPosition }: MarkLayout): ScaleMark[] => {
+  const allSets = nextSet ? [...sets, nextSet] : sets;
+  const weights = new Set(allSets.map(({ weight }) => weight));
+  return [...weights].map((weight) => {
+    const loggedReps = sets.filter((set) => set.weight === weight).map(({ reps }) => reps);
+    const nextReps = nextSet?.weight === weight ? nextSet.reps : undefined;
+    const allReps = nextReps ? [...loggedReps, nextReps] : loggedReps;
+    const labelWidth = allReps.join(', ').length * REPS_CHARACTER_WIDTH + REPS_PADDING;
+    // Centered on the mark, except where that would leave the screen.
+    const center = Math.min(
+      Math.max(toPosition(weight), labelWidth / 2 - SIDE_MARGIN),
+      plotWidth + SIDE_MARGIN - labelWidth / 2,
+    );
+    const highestReps = Math.max(0, ...allReps);
+    return { weight, loggedReps, nextReps, highestReps, labelWidth, center };
+  });
+};
+
+// The next set matters most, then the heaviest. The list of sets has the reps left out here.
+const compareImportance = (first: ScaleMark, second: ScaleMark): number =>
+  Number(second.nextReps !== undefined) - Number(first.nextReps !== undefined) ||
+  second.weight - first.weight;
 
 /** Hidden from screen readers: the list of sets says the same thing in words. */
 export const WeightScale: FC<WeightScaleProps> = ({ sets, nextSet, rangeWeights }) => {
@@ -35,35 +77,15 @@ export const WeightScale: FC<WeightScaleProps> = ({ sets, nextSet, rangeWeights 
   const toPosition = (weight: number) =>
     Math.min(Math.max((weight - start) / (end - start), 0), 1) * width;
 
-  const weights = new Set([...sets, ...(nextSet ? [nextSet] : [])].map(({ weight }) => weight));
-  const marks = [...weights].map((weight) => {
-    const loggedReps = sets.filter((set) => set.weight === weight).map(({ reps }) => reps);
-    const nextReps = nextSet?.weight === weight ? nextSet.reps : undefined;
-    const allReps = nextReps ? [...loggedReps, nextReps] : loggedReps;
-    const labelWidth = allReps.join(', ').length * REPS_CHARACTER_WIDTH + REPS_PADDING;
-    // Centered on the mark, except where that would leave the screen.
-    const center = Math.min(
-      Math.max(toPosition(weight), labelWidth / 2 - SIDE_MARGIN),
-      width + SIDE_MARGIN - labelWidth / 2,
-    );
-    const highestReps = Math.max(0, ...allReps);
-    return { weight, loggedReps, nextReps, highestReps, labelWidth, center };
-  });
+  const marks = layOutMarks({ sets, nextSet, plotWidth: width, toPosition });
   const highestReps = Math.max(1, ...marks.map((mark) => mark.highestReps));
   const toHeight = (reps: number) =>
     Math.max(MINIMUM_MARK_HEIGHT, (reps / highestReps) * PLOT_HEIGHT);
-  // The next set matters most, then the heaviest. The list of sets has the reps left out here.
   const labels = pickVisibleLabels(
-    marks
-      .filter((mark) => mark.highestReps > 0)
-      .sort(
-        (first, second) =>
-          Number(second.nextReps !== undefined) - Number(first.nextReps !== undefined) ||
-          second.weight - first.weight,
-      ),
+    marks.filter((mark) => mark.highestReps > 0).sort(compareImportance),
   );
   // A label wider than its mark may have to clear a taller neighbor.
-  const getLabelBottom = (label: { center: number; labelWidth: number }) =>
+  const getLabelBottom = (label: ScaleMark) =>
     Math.max(
       ...marks
         .filter(
@@ -88,45 +110,22 @@ export const WeightScale: FC<WeightScaleProps> = ({ sets, nextSet, rangeWeights 
               styles.tick,
               {
                 left: (index / tickCount) * width,
-                height: index % MINOR_STEPS_PER_MAJOR === 0 ? 18 : 9,
+                height: index % MINOR_STEPS_PER_MAJOR === 0 ? MAJOR_TICK_HEIGHT : MINOR_TICK_HEIGHT,
                 backgroundColor: theme.mutedText,
               },
             ]}
           />
         ))}
-        {marks.map(({ weight, loggedReps, nextReps }) => {
-          const nextHeight = toHeight(nextReps ?? 0);
-          return (
-            <Fragment key={weight}>
-              {loggedReps.length > 0 && (
-                <View
-                  style={[
-                    styles.mark,
-                    {
-                      left: toPosition(weight) - MARK_WIDTH / 2,
-                      width: MARK_WIDTH,
-                      height: toHeight(Math.max(...loggedReps)),
-                      backgroundColor: theme.text,
-                    },
-                  ]}
-                />
-              )}
-              {nextReps !== undefined && (
-                <View
-                  style={[
-                    styles.mark,
-                    styles.nextMark,
-                    { left: toPosition(weight) - NEXT_MARK_WIDTH / 2, height: nextHeight },
-                  ]}
-                >
-                  {Array.from({ length: Math.ceil(nextHeight / (DASH_HEIGHT + DASH_GAP)) }, (_, dash) => (
-                    <View key={dash} style={[styles.dash, { backgroundColor: theme.accent }]} />
-                  ))}
-                </View>
-              )}
-            </Fragment>
-          );
-        })}
+        {marks.map(({ weight, loggedReps, nextReps }) => (
+          <Fragment key={weight}>
+            {loggedReps.length > 0 && (
+              <LoggedMark position={toPosition(weight)} height={toHeight(Math.max(...loggedReps))} />
+            )}
+            {nextReps !== undefined && (
+              <NextMark position={toPosition(weight)} height={toHeight(nextReps)} />
+            )}
+          </Fragment>
+        ))}
         {labels.map((label) => (
           <AppText
             key={label.weight}
@@ -165,6 +164,37 @@ export const WeightScale: FC<WeightScaleProps> = ({ sets, nextSet, rangeWeights 
           </AppText>
         ))}
       </View>
+    </View>
+  );
+};
+
+type MarkProps = { position: number; height: number };
+
+const LoggedMark: FC<MarkProps> = ({ position, height }) => {
+  const { theme } = useSettings();
+  return (
+    <View
+      style={[
+        styles.mark,
+        {
+          left: position - MARK_WIDTH / 2,
+          width: MARK_WIDTH,
+          height,
+          backgroundColor: theme.text,
+        },
+      ]}
+    />
+  );
+};
+
+const NextMark: FC<MarkProps> = ({ position, height }) => {
+  const { theme } = useSettings();
+  const dashCount = Math.ceil(height / (DASH_HEIGHT + DASH_GAP));
+  return (
+    <View style={[styles.mark, styles.nextMark, { left: position - NEXT_MARK_WIDTH / 2, height }]}>
+      {Array.from({ length: dashCount }, (_, index) => (
+        <View key={index} style={[styles.dash, { backgroundColor: theme.accent }]} />
+      ))}
     </View>
   );
 };

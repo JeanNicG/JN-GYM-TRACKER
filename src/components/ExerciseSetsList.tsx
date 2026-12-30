@@ -1,10 +1,11 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState, type FC } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { renameExercise } from '../database/exerciseRepository';
 import { deleteWorkoutSet } from '../database/workoutSetRepository';
 import type { ExerciseSets, WorkoutSet } from '../domain/workoutSet';
+import { useConfirmDeletion } from '../hooks/useConfirmDeletion';
 import { useSave } from '../hooks/useSave';
 import { formatSetPerformance } from '../i18n/formatters';
 import { useSettings } from '../settings/SettingsContext';
@@ -24,22 +25,15 @@ export const ExerciseSetsList: FC<ExerciseSetsListProps> = ({ exerciseSets }) =>
   const database = useSQLiteContext();
   const { language, translations, weightUnit } = useSettings();
   const save = useSave();
-
+  const confirmDeletion = useConfirmDeletion();
   const [editedSetId, setEditedSetId] = useState<number>();
 
-  const confirmDeletion = (workoutSet: WorkoutSet) => {
-    Alert.alert(
-      translations.deleteSetTitle,
-      `${workoutSet.exerciseName}${translations.labelSeparator}${formatSetPerformance(workoutSet, weightUnit, language)}`,
-      [
-        { text: translations.cancel, style: 'cancel' },
-        {
-          text: translations.delete,
-          style: 'destructive',
-          onPress: () => void save(() => deleteWorkoutSet(database, workoutSet.id)),
-        },
-      ],
-    );
+  const requestDeletion = (workoutSet: WorkoutSet) => {
+    confirmDeletion({
+      title: translations.deleteSetTitle,
+      itemLabel: `${workoutSet.exerciseName}${translations.labelSeparator}${formatSetPerformance(workoutSet, weightUnit, language)}`,
+      onConfirm: () => void save(() => deleteWorkoutSet(database, workoutSet.id)),
+    });
   };
 
   return (
@@ -75,7 +69,7 @@ export const ExerciseSetsList: FC<ExerciseSetsListProps> = ({ exerciseSets }) =>
                   label={`${translations.edit}${translations.labelSeparator}${itemLabel}`}
                   onPress={() => setEditedSetId(workoutSet.id)}
                 />
-                <DeleteButton itemLabel={itemLabel} onPress={() => confirmDeletion(workoutSet)} />
+                <DeleteButton itemLabel={itemLabel} onPress={() => requestDeletion(workoutSet)} />
               </View>
             </ListRow>
           );

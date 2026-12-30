@@ -1,9 +1,10 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import type { FC } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { deleteBodyWeight, getBodyWeights } from '../database/bodyWeightRepository';
 import type { BodyWeight } from '../domain/bodyWeight';
+import { useConfirmDeletion } from '../hooks/useConfirmDeletion';
 import { useDatabaseQuery } from '../hooks/useDatabaseQuery';
 import { useSave } from '../hooks/useSave';
 import { formatInOtherUnit, formatShortDate, formatWeight } from '../i18n/formatters';
@@ -17,26 +18,22 @@ import { ListRow } from './ListRow';
 import { Section } from './Section';
 import { WeightText } from './WeightText';
 
-export const BodyWeightProgress: FC<{ isVisible: boolean }> = ({ isVisible }) => {
+type BodyWeightProgressProps = { isVisible: boolean };
+
+export const BodyWeightProgress: FC<BodyWeightProgressProps> = ({ isVisible }) => {
   const database = useSQLiteContext();
   const { language, translations, weightUnit } = useSettings();
   const save = useSave();
+  const confirmDeletion = useConfirmDeletion();
   const bodyWeights = useDatabaseQuery(getBodyWeights) ?? [];
   const formatBodyWeight = (value: number) => formatWeight(value, weightUnit, language);
 
-  const confirmDeletion = (bodyWeight: BodyWeight) => {
-    Alert.alert(
-      translations.deleteBodyWeightTitle,
-      `${formatShortDate(bodyWeight.measuredOn, language)}${translations.labelSeparator}${formatBodyWeight(bodyWeight.weightKg)}`,
-      [
-        { text: translations.cancel, style: 'cancel' },
-        {
-          text: translations.delete,
-          style: 'destructive',
-          onPress: () => void save(() => deleteBodyWeight(database, bodyWeight.measuredOn)),
-        },
-      ],
-    );
+  const requestDeletion = ({ measuredOn, weightKg }: BodyWeight) => {
+    confirmDeletion({
+      title: translations.deleteBodyWeightTitle,
+      itemLabel: `${formatShortDate(measuredOn, language)}${translations.labelSeparator}${formatBodyWeight(weightKg)}`,
+      onConfirm: () => void save(() => deleteBodyWeight(database, measuredOn)),
+    });
   };
 
   return (
@@ -66,7 +63,7 @@ export const BodyWeightProgress: FC<{ isVisible: boolean }> = ({ isVisible }) =>
                   <View style={ICON_ROW_STYLE}>
                     <DeleteButton
                       itemLabel={`${translations.bodyWeight}, ${date}`}
-                      onPress={() => confirmDeletion(bodyWeight)}
+                      onPress={() => requestDeletion(bodyWeight)}
                     />
                   </View>
                 </ListRow>

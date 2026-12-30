@@ -6,13 +6,16 @@ import type { Language } from './translations';
 // January 1st, 2024 was a Monday.
 const MONDAY_TO_SUNDAY = Array.from({ length: 7 }, (_, index) => new Date(2024, 0, 1 + index));
 
-export const formatLongDate = (localDate: LocalDate, language: Language): string =>
-  parseLocalDate(localDate).toLocaleDateString(language, {
+export const formatLongDate = (localDate: LocalDate, language: Language): string => {
+  const date = parseLocalDate(localDate);
+  const isCurrentYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(language, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-    year: parseLocalDate(localDate).getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+    year: isCurrentYear ? undefined : 'numeric',
   });
+};
 
 export const formatShortDate = (localDate: LocalDate, language: Language): string =>
   parseLocalDate(localDate).toLocaleDateString(language, {

@@ -35,8 +35,10 @@ export const useFocusUnderline = ({ onFocus, onBlur }: Pick<TextInputProps, 'onF
   return { borderColor: isFocused ? theme.accent : theme.mutedText, focusHandlers };
 };
 
+type LabeledInputProps = InputProps & { error?: string };
+
 /** For names: autocorrect would turn exercises into dictionary words. */
-export const LabeledInput: FC<InputProps & { error?: string }> = ({
+export const LabeledInput: FC<LabeledInputProps> = ({
   label,
   error,
   ...inputProps
@@ -69,12 +71,22 @@ type FigureInputProps = InputProps & {
 };
 
 const FIGURE_SIZE = 40;
+// The hero sizes fit a 360dp screen, where the margins, the unit and the buttons take 112dp.
+const REFERENCE_SCREEN_WIDTH = 360;
+const HERO_SURROUNDINGS_WIDTH = 112;
 
 // Android does not shrink an input to fit its text, so 225.97 has to be set smaller than 100.
+const getFullHeroSize = (characterCount: number): number => {
+  if (characterCount <= 5) {
+    return 96;
+  }
+  return characterCount === 6 ? 80 : 60;
+};
+
 const getHeroSize = (characterCount: number, windowWidth: number): number => {
-  const fullSize = characterCount <= 5 ? 96 : characterCount === 6 ? 80 : 60;
-  // The sizes fit a 360dp screen, where the margins, the unit and the buttons take 112dp.
-  return fullSize * Math.min(1, (windowWidth - 112) / (360 - 112));
+  const availableWidth = windowWidth - HERO_SURROUNDINGS_WIDTH;
+  const referenceWidth = REFERENCE_SCREEN_WIDTH - HERO_SURROUNDINGS_WIDTH;
+  return getFullHeroSize(characterCount) * Math.min(1, availableWidth / referenceWidth);
 };
 
 export const FigureInput: FC<FigureInputProps> = ({

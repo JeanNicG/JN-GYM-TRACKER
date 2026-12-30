@@ -1,13 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState, type FC } from 'react';
-import {
-  AccessibilityInfo,
-  Keyboard,
-  StyleSheet,
-  TextInput,
-  Vibration,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Keyboard, StyleSheet, Vibration, View } from 'react-native';
 
 import { getKnownExercises } from '../database/exerciseRepository';
 import { getPrograms } from '../database/programRepository';
@@ -16,34 +9,32 @@ import type { LocalDate } from '../domain/localDate';
 import {
   changeExercise,
   convertWeightInput,
-  EMPTY_DRAFT,
   findInvalidField,
   parseSetForm,
   parseWeight,
   stepInput,
   toFormInput,
-  type SetDraft,
   type SetFormInput,
 } from '../domain/setFormInput';
-import { fromKilograms, getOtherUnit, WEIGHT_STEPS } from '../domain/weightUnit';
+import { fromKilograms, getOtherUnit, WEIGHT_STEPS, type WeightUnit } from '../domain/weightUnit';
 import {
   findExerciseByName,
   getPreviousSession,
   searchExercises,
+  type Exercise,
   type WorkoutSet,
 } from '../domain/workoutSet';
 import { useDatabaseQuery } from '../hooks/useDatabaseQuery';
 import { useSave } from '../hooks/useSave';
+import { useSetDraft } from '../hooks/useSetDraft';
 import { formatSession } from '../i18n/formatters';
 import { INVALID_FIELD_MESSAGES } from '../i18n/translations';
-import { loadDraft, saveDraft } from '../settings/draftStorage';
 import { useSettings } from '../settings/SettingsContext';
-import { FONT_FAMILY, FONT_SIZE, MIN_TOUCH_SIZE, RULE_WIDTH, SPACING } from '../theme/layout';
-import { AppText } from './AppText';
+import { SPACING } from '../theme/layout';
 import { ErrorText } from './ErrorText';
-import { ExerciseChips } from './ExerciseChips';
-import { FigureInput, useFocusUnderline, WeightInput, type InputInstance } from './LabeledInput';
-import { OptionChip } from './OptionChip';
+import { ExerciseNameField } from './ExerciseNameField';
+import { ExerciseSuggestions } from './ExerciseSuggestions';
+import { FigureInput, WeightInput, type InputInstance } from './LabeledInput';
 import { PrimaryButton } from './PrimaryButton';
 import { WeightScale, type ScaleSet } from './WeightScale';
 
@@ -57,9 +48,15 @@ type AddSetFormProps = {
 
 const SAVED_VIBRATION_MS = 40;
 
-// Shrinks long names so they stay on their single line.
-const getNameSize = (characterCount: number): number =>
-  Math.min(FONT_SIZE.title, Math.max(20, 520 / characterCount));
+// Rounded like the form, or a set logged in pounds would not match its own prefilled weight.
+const toScaleWeight = (weightKg: number, unit: WeightUnit): number =>
+  Math.round(fromKilograms(weightKg, unit) * 100) / 100;
+
+// The typed name is out of date once its exercise was renamed.
+const getCurrentName = (typedName: string, selectedExercise: Exercise | undefined): string => {
+  const isRenamed = selectedExercise && !findExerciseByName([selectedExercise], typedName);
+  return isRenamed ? selectedExercise.name : typedName;
+};
 
 export const AddSetForm: FC<AddSetFormProps> = ({
   workoutDate,
@@ -68,31 +65,26 @@ export const AddSetForm: FC<AddSetFormProps> = ({
   keepsDraft,
 }) => {
   const database = useSQLiteContext();
-  const { language, theme, translations, weightUnit: defaultUnit } = useSettings();
+  const { language, translations, weightUnit: defaultUnit } = useSettings();
   const save = useSave();
-  const [draft, setDraft] = useState(() =>
-    keepsDraft ? loadDraft(workoutDate, defaultUnit) : EMPTY_DRAFT,
-  );
+  const { draft, latestDraftRef, updateDraft } = useSetDraft({
+    workoutDate,
+    defaultUnit,
+    keepsDraft,
+  });
   const weightUnit = draft.weightUnit ?? defaultUnit;
-  // What was typed while a query was running is only visible here.
-  const latestDraft = useRef(draft);
   const [invalidField, setInvalidField] = useState<keyof SetFormInput>();
   const nameInput = useRef<InputInstance>(null);
   const weightInput = useRef<InputInstance>(null);
   const repsInput = useRef<InputInstance>(null);
   const rirInput = useRef<InputInstance>(null);
-  const nameUnderline = useFocusUnderline({});
   const exercises = useDatabaseQuery(getKnownExercises, workoutDate) ?? [];
   const programs = useDatabaseQuery(getPrograms) ?? [];
 
   const selectedExercise =
     exercises.find(({ id }) => id === draft.exerciseId) ??
     findExerciseByName(exercises, draft.exerciseName);
-  // The typed name is out of date once its exercise was renamed.
-  const exerciseName =
-    selectedExercise && !findExerciseByName([selectedExercise], draft.exerciseName)
-      ? selectedExercise.name
-      : draft.exerciseName;
+  const exerciseName = getCurrentName(draft.exerciseName, selectedExercise);
   const form = { ...draft, exerciseName };
 
   const selectedProgram = programs.find(({ id }) => id === draft.programId);
@@ -109,21 +101,41 @@ export const AddSetForm: FC<AddSetFormProps> = ({
       ? `${translations.lastTime}${translations.labelSeparator}${formatSession(previousSession, weightUnit, language)}`
       : undefined;
 
-  // Rounded like the form, or a set logged in pounds would not match its own prefilled weight.
-  const toScaleWeight = (weightKg: number) =>
-    Math.round(fromKilograms(weightKg, weightUnit) * 100) / 100;
   const exerciseSets = loggedSets
     .filter(({ exerciseId }) => exerciseId === selectedExercise?.id)
-    .map(({ weightKg, reps }): ScaleSet => ({ weight: toScaleWeight(weightKg), reps }));
+    .map(({ weightKg, reps }): ScaleSet => ({ weight: toScaleWeight(weightKg, weightUnit), reps }));
   const nextWeightKg = parseWeight(draft.weight, weightUnit);
+  const nextSet: ScaleSet | undefined =
+    nextWeightKg === null
+      ? undefined
+      : {
+          weight: toScaleWeight(nextWeightKg, weightUnit),
+          reps: Number.parseInt(draft.reps, 10) || 0,
+        };
   const settledWeightKg = parseWeight(draft.settledWeight, weightUnit);
+  const settledWeights =
+    settledWeightKg === null ? [] : [toScaleWeight(settledWeightKg, weightUnit)];
 
-  const updateDraft = (change: Partial<SetDraft>) => {
-    latestDraft.current = { ...latestDraft.current, ...change };
-    setDraft(latestDraft.current);
-    if (keepsDraft) {
-      saveDraft({ workoutDate, weightUnit: defaultUnit, draft: latestDraft.current });
+  const fillFromLastSet = async (exercise: Exercise) => {
+    const exerciseHistory = await getExerciseHistory(database, exercise.id);
+    const lastSet = exerciseHistory.findLast((set) => set.workoutDate <= workoutDate);
+    const {
+      exerciseId,
+      weight,
+      reps,
+      weightUnit: latestUnit = defaultUnit,
+    } = latestDraftRef.current;
+    const isStillEmpty = exerciseId === exercise.id && weight === '' && reps === '';
+    if (!lastSet || !isStillEmpty) {
+      return;
     }
+    const filled = toFormInput(lastSet, latestUnit, language);
+    updateDraft({
+      ...filled,
+      settledWeight: filled.weight,
+      filledWeight: filled.weight,
+      filledReps: filled.reps,
+    });
   };
 
   const updateExercise = async (name: string, isPicked: boolean) => {
@@ -135,21 +147,8 @@ export const AddSetForm: FC<AddSetFormProps> = ({
       isPicked,
     });
     updateDraft(change);
-    if (!exercise || !needsLastSet) {
-      return;
-    }
-
-    const exerciseHistory = await getExerciseHistory(database, exercise.id);
-    const lastSet = exerciseHistory.findLast((set) => set.workoutDate <= workoutDate);
-    const { exerciseId, weight, reps, weightUnit: latestUnit = defaultUnit } = latestDraft.current;
-    if (lastSet && exerciseId === exercise.id && weight === '' && reps === '') {
-      const filled = toFormInput(lastSet, latestUnit, language);
-      updateDraft({
-        ...filled,
-        settledWeight: filled.weight,
-        filledWeight: filled.weight,
-        filledReps: filled.reps,
-      });
+    if (exercise && needsLastSet) {
+      await fillFromLastSet(exercise);
     }
   };
 
@@ -183,6 +182,14 @@ export const AddSetForm: FC<AddSetFormProps> = ({
     inputs[field].current?.focus();
   };
 
+  const dismissKeyboardAndConfirmSave = () => {
+    Keyboard.dismiss();
+    Vibration.vibrate(SAVED_VIBRATION_MS);
+    AccessibilityInfo.announceForAccessibility(
+      translations.setSaved.replace('{number}', String(exerciseSets.length + 1)),
+    );
+  };
+
   // The weight and reps stay so the next set is one tap away. RIR describes how one set felt.
   const saveSet = async () => {
     const parsedSet = parseSetForm(form, weightUnit);
@@ -210,85 +217,32 @@ export const AddSetForm: FC<AddSetFormProps> = ({
       filledWeight: draft.weight,
       filledReps: draft.reps,
     });
-    Keyboard.dismiss();
-    Vibration.vibrate(SAVED_VIBRATION_MS);
-    AccessibilityInfo.announceForAccessibility(
-      translations.setSaved.replace('{number}', String(exerciseSets.length + 1)),
-    );
+    dismissKeyboardAndConfirmSave();
   };
 
   return (
     <View style={styles.form}>
-      <View>
-        <TextInput
-          ref={nameInput}
-          accessibilityLabel={translations.exercise}
-          autoCorrect={false}
-          placeholder={translations.exercise}
-          placeholderTextColor={theme.mutedText}
-          selectionColor={theme.accent}
-          maxFontSizeMultiplier={1.2}
-          value={exerciseName}
-          onChangeText={(name) => void updateExercise(name, false)}
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => weightInput.current?.focus()}
-          {...nameUnderline.focusHandlers}
-          style={[
-            styles.exerciseName,
-            {
-              color: theme.text,
-              borderColor: nameUnderline.borderColor,
-              fontSize: getNameSize(exerciseName.length),
-            },
-          ]}
-        />
-        {/* On Workout, the last session replaces the date so the button stays on screen. */}
-        {(!keepsDraft || lastTime === undefined) && (
-          <AppText color="mutedText">{dateLabel}</AppText>
-        )}
-        {lastTime !== undefined && (
-          <AppText color="mutedText" numberOfLines={2}>
-            {lastTime}
-          </AppText>
-        )}
-      </View>
-      {(programs.length > 0 || suggestedExercises.length > 0) && (
-        <View>
-          {programs.length > 0 && (
-            <View style={styles.programs}>
-              {programs.map(({ id, name }) => (
-                <OptionChip
-                  key={id}
-                  label={name}
-                  isSelected={id === draft.programId}
-                  onPress={() =>
-                    updateDraft({ programId: id === draft.programId ? undefined : id })
-                  }
-                />
-              ))}
-            </View>
-          )}
-          {suggestedExercises.length > 0 && (
-            <ExerciseChips
-              exercises={suggestedExercises}
-              selectedExerciseId={selectedExercise?.id}
-              onSelect={({ name }) => void updateExercise(name, true)}
-            />
-          )}
-        </View>
-      )}
+      <ExerciseNameField
+        ref={nameInput}
+        name={exerciseName}
+        // On Workout, the last session replaces the date so the button stays on screen.
+        dateLabel={!keepsDraft || lastTime === undefined ? dateLabel : undefined}
+        lastTime={lastTime}
+        onNameChange={(name) => void updateExercise(name, false)}
+        onSubmit={() => weightInput.current?.focus()}
+      />
+      <ExerciseSuggestions
+        programs={programs}
+        selectedProgramId={draft.programId}
+        exercises={suggestedExercises}
+        selectedExerciseId={selectedExercise?.id}
+        onProgramChange={(programId) => updateDraft({ programId })}
+        onExerciseSelect={({ name }) => void updateExercise(name, true)}
+      />
       <WeightScale
         sets={exerciseSets}
-        nextSet={
-          nextWeightKg === null
-            ? undefined
-            : { weight: toScaleWeight(nextWeightKg), reps: Number.parseInt(draft.reps, 10) || 0 }
-        }
-        rangeWeights={[
-          ...exerciseSets.map(({ weight }) => weight),
-          ...(settledWeightKg === null ? [] : [toScaleWeight(settledWeightKg)]),
-        ]}
+        nextSet={nextSet}
+        rangeWeights={[...exerciseSets.map(({ weight }) => weight), ...settledWeights]}
       />
       <View style={styles.figures}>
         <WeightInput
@@ -300,7 +254,7 @@ export const AddSetForm: FC<AddSetFormProps> = ({
           placeholder="–"
           value={draft.weight}
           onChangeText={(weight) => updateDraft({ weight })}
-          onBlur={() => updateDraft({ settledWeight: latestDraft.current.weight })}
+          onBlur={() => updateDraft({ settledWeight: latestDraftRef.current.weight })}
           onStep={stepWeight}
           returnKeyType="next"
           submitBehavior="submit"
@@ -345,16 +299,8 @@ export const AddSetForm: FC<AddSetFormProps> = ({
 
 const styles = StyleSheet.create({
   form: { gap: SPACING.md },
-  exerciseName: {
-    minHeight: MIN_TOUCH_SIZE,
-    padding: 0,
-    borderBottomWidth: RULE_WIDTH,
-    fontFamily: FONT_FAMILY.bold,
-    includeFontPadding: false,
-  },
   figures: { gap: SPACING.sm },
   // Room for the two buttons that RIR does not have.
   reps: { flex: 2, flexDirection: 'row' },
   figureRow: { flexDirection: 'row', gap: SPACING.lg },
-  programs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACING.lg },
 });

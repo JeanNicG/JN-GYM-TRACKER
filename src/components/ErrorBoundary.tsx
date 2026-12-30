@@ -24,7 +24,9 @@ export class ErrorBoundary extends Component<PropsWithChildren, { hasFailed: boo
   }
 }
 
-const ErrorScreen: FC<{ onRetry: () => void }> = ({ onRetry }) => {
+type ErrorScreenProps = { onRetry: () => void };
+
+const ErrorScreen: FC<ErrorScreenProps> = ({ onRetry }) => {
   const { theme, translations } = useSettings();
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.background }]}>

@@ -12,7 +12,9 @@ import { useDatabaseQuery } from '../hooks/useDatabaseQuery';
 import { useSettings } from '../settings/SettingsContext';
 import { SPACING } from '../theme/layout';
 
-export const ProgressScreen: FC<{ isVisible: boolean }> = ({ isVisible }) => {
+type ProgressScreenProps = { isVisible: boolean };
+
+export const ProgressScreen: FC<ProgressScreenProps> = ({ isVisible }) => {
   const { translations, weightUnit } = useSettings();
   const exercises = useDatabaseQuery(getTrainedExercises);
   const [showsBodyWeight, setShowsBodyWeight] = useState(false);

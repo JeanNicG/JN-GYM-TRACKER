@@ -18,6 +18,14 @@ const PLOT_HEIGHT = 140;
 const LINE_THICKNESS = 4;
 const POINT_SIZE = 12;
 
+const formatChange = (change: number, formatValue: (value: number) => string): string => {
+  const changeText = formatValue(Math.abs(change));
+  if (changeText === formatValue(0)) {
+    return changeText;
+  }
+  return change > 0 ? `+${changeText}` : `−${changeText}`;
+};
+
 export const LineChart: FC<LineChartProps> = ({ entries, formatValue }) => {
   const { language, theme, translations } = useSettings();
   const [plotWidth, setPlotWidth] = useState(0);
@@ -29,15 +37,13 @@ export const LineChart: FC<LineChartProps> = ({ entries, formatValue }) => {
   const lowestValue = Math.min(...values);
   const startLabel = formatShortDate(entries[0].date, language);
   const change = values[values.length - 1] - values[0];
-  const changeText = formatValue(Math.abs(change));
-  const sign = changeText === formatValue(0) ? '' : change > 0 ? '+' : '−';
 
   return (
     <View style={styles.chart}>
       {entries.length > 1 && (
         <AppText color="mutedText" style={styles.change}>
           <AppText size="heading" bold>
-            {`${sign}${changeText}`}
+            {formatChange(change, formatValue)}
           </AppText>
           {` ${translations.since} ${startLabel}`}
         </AppText>

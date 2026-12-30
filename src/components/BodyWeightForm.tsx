@@ -37,6 +37,7 @@ export const BodyWeightForm: FC<BodyWeightFormProps> = ({ bodyWeights, isVisible
   const measuredOn = chosenDate ?? today;
   const loggedWeight = bodyWeights.find((bodyWeight) => bodyWeight.measuredOn === measuredOn);
   const weightKg = parseWeight(weight, inputUnit);
+  const dateText = chosenDate ? formatShortDate(chosenDate, language) : translations.today;
 
   const closeCalendar = useCallback(() => setIsCalendarOpen(false), []);
   useBackAction(isVisible && isCalendarOpen, closeCalendar);
@@ -59,7 +60,10 @@ export const BodyWeightForm: FC<BodyWeightFormProps> = ({ bodyWeights, isVisible
   };
 
   const saveWeight = async () => {
-    if (weightKg && (await save(() => saveBodyWeight(database, { measuredOn, weightKg })))) {
+    if (!weightKg) {
+      return;
+    }
+    if (await save(() => saveBodyWeight(database, { measuredOn, weightKg }))) {
       setWeight('');
       selectDate(today);
       Keyboard.dismiss();
@@ -71,7 +75,7 @@ export const BodyWeightForm: FC<BodyWeightFormProps> = ({ bodyWeights, isVisible
       <Section>
         <View style={styles.fieldRow}>
           <OptionChip
-            label={`${translations.date}${translations.labelSeparator}${chosenDate ? formatShortDate(chosenDate, language) : translations.today}`}
+            label={`${translations.date}${translations.labelSeparator}${dateText}`}
             isSelected={isCalendarOpen}
             onPress={toggleCalendar}
           />

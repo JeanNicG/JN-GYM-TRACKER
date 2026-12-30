@@ -9,6 +9,13 @@ type PrimaryButtonProps = { label: string; disabled?: boolean; isQuiet?: boolean
 
 const BUTTON_HEIGHT = 60;
 
+const getLabelColor = (isDisabled: boolean, isQuiet: boolean): 'mutedText' | 'text' | 'onAccent' => {
+  if (isDisabled) {
+    return 'mutedText';
+  }
+  return isQuiet ? 'text' : 'onAccent';
+};
+
 export const PrimaryButton: FC<PrimaryButtonProps> = ({
   label,
   disabled = false,
@@ -27,7 +34,7 @@ export const PrimaryButton: FC<PrimaryButtonProps> = ({
         pressed && PRESSED_STYLE,
       ]}
     >
-      <AppText size="heading" color={disabled ? 'mutedText' : isQuiet ? 'text' : 'onAccent'} bold>
+      <AppText size="heading" color={getLabelColor(disabled, isQuiet)} bold>
         {label}
       </AppText>
     </Pressable>
