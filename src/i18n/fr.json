@@ -65,5 +65,20 @@
   "since": "depuis le",
   "repsAtBodyweight": "Reps au poids du corps",
   "loadFailed": "Vos données n’ont pas pu être lues.",
-  "retry": "Réessayer"
+  "retry": "Réessayer",
+  "sync": "Synchronisation",
+  "serverAddress": "Adresse du serveur",
+  "serverToken": "Jeton",
+  "syncNow": "Synchroniser",
+  "syncing": "Synchronisation…",
+  "syncUpToDate": "Déjà à jour.",
+  "syncSent": "Les données de ce téléphone ont été envoyées au serveur.",
+  "syncReceived": "Ce téléphone a maintenant les données du serveur.",
+  "syncWrongToken": "Le serveur a refusé le jeton.",
+  "syncAppOutdated": "Le serveur a des données d’une version plus récente de l’application. Mettez d’abord l’application à jour.",
+  "syncFailed": "La synchronisation a échoué. Vérifiez l’adresse et votre connexion, puis réessayez.",
+  "syncConflictTitle": "Quelles données voulez-vous garder ?",
+  "syncConflictMessage": "L’application ne peut pas savoir quelle copie est la plus récente. Celle que vous ne gardez pas sera remplacée.",
+  "keepPhone": "Ce téléphone",
+  "keepServer": "Serveur"
 }

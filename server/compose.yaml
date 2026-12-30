@@ -1,0 +1,23 @@
+name: gymtracker-sync
+
+services:
+  sync:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      SYNC_TOKEN: ${SYNC_TOKEN:?Set SYNC_TOKEN in server/.env}
+    volumes:
+      - sync-data:/data
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    restart: unless-stopped
+    depends_on:
+      - sync
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in server/.env}
+
+volumes:
+  sync-data:

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <meta name="color-scheme" content="light dark" />
+  <title>gymTracker sync</title>
+  <body style="font: 1.2rem system-ui; max-width: 28rem; margin: 3rem auto; padding: 0 1rem">
+    <h1>Connect gymTracker</h1>
+    <p>Copy the link, then paste it in the app: Settings, Sync, Server address.</p>
+    <button style="font: inherit; padding: 0.8rem 1.5rem">Copy link</button>
+    <p role="status"></p>
+    <script>
+      const status = document.querySelector('[role=status]');
+      document.querySelector('button').onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(location.href);
+          status.textContent = 'Copied.';
+        } catch {
+          status.textContent = 'Could not copy. Copy the address of this page instead.';
+        }
+      };
+    </script>
+  </body>
+</html>

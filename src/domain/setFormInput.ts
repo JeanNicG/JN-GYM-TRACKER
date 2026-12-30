@@ -28,6 +28,13 @@ export const EMPTY_NUMBERS = {
 
 export const EMPTY_DRAFT: SetDraft = { exerciseName: '', ...EMPTY_NUMBERS };
 
+/** Ids mean something else once the data was replaced. The exercise is found again by its name. */
+export const forgetIds = (draft: SetDraft): SetDraft => ({
+  ...draft,
+  exerciseId: undefined,
+  programId: undefined,
+});
+
 export const hasUnsavedNumbers = (draft: SetDraft): boolean =>
   draft.rir !== '' ||
   (draft.weight !== '' && draft.weight !== draft.filledWeight) ||
